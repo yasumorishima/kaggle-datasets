@@ -16,14 +16,14 @@
         "K":                 "Strikeouts",
         "TB":                "Total bases",
         "AVG":               "Batting average (H / AB)",
-        "OBP":               "On-base percentage ((H + BB + HBP) / PA)",
+        "OBP":               "On-base percentage ((H + BB + HBP) / (AB + BB + HBP + SF))",
         "SLG":               "Slugging percentage (TB / AB)",
         "OPS":               "On-base plus slugging (OBP + SLG)",
         "K_pct":             "Strikeout rate as a percentage of PA",
         "BB_pct":            "Walk rate as a percentage of PA",
         "xwOBA":             "Expected weighted on-base average based on launch speed and angle (Statcast)",
-        "avg_exit_velo":     "Average exit velocity on batted balls in mph",
-        "avg_launch_angle":  "Average launch angle on batted balls in degrees"
+        "avg_exit_velo":     "Average exit velocity of batted balls in play in mph (no foul balls)",
+        "avg_launch_angle":  "Average launch angle of batted balls in play in degrees (no foul balls)"
     };
 
     let updated = 0, skipped = 0, failed = 0;

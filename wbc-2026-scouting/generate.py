@@ -4,23 +4,30 @@ This script reads WBC 2026 roster data and per-country Statcast CSVs,
 and produces the clean dataset files published here.
 
 Data source:
-  Baseball Savant (https://baseballsavant.mlb.com/) via pybaseball
+  Baseball Savant (https://baseballsavant.mlb.com/), regular season only
+  MLB Stats API official season totals (used only to check the result)
   WBC 2026 official roster (Baseball America, February 2026)
 
 Usage:
   python generate.py --wbc-dir /path/to/wbc-scouting --out-dir /path/to/output
 
 Requirements:
-  pip install pandas numpy pybaseball
+  pip install pandas numpy
 
 Input directory layout expected (wbc-scouting/data/):
   <country>_statcast.csv          -- batter pitch-level data
   <country>_pitchers_statcast.csv -- pitcher pitch-level data
   wbc2026_rosters.csv             -- full roster (Japanese semi-structured CSV)
   mlbstadiums_wbc.csv             -- stadium coordinates
+  mlb_official.json               -- official 2024 / 2025 totals
+
+The files are written only if hits, home runs, strikeouts and hit by pitch of every player equal the
+official totals (walks and plate appearances may differ by one: a pitcher replaced during a plate
+appearance).
 """
 
 import argparse
+import json
 import pathlib
 import re
 
@@ -52,6 +59,9 @@ COUNTRY_MAP = {
     "bra":       ("BRA", "Brazil",               "B (Houston)"),
     "cze":       ("CZE", "Czechia",              "C (Tokyo)"),
 }
+
+# Savant labels the prospects' game of 2024-03-24 as regular season; this pitcher has no other game.
+NOT_REGULAR_SEASON = {678620}  # Blake Townsend
 
 # Roster CSV country header -> ISO code
 ROSTER_COUNTRY_MAP = {
@@ -182,7 +192,12 @@ def parse_roster(data_dir: pathlib.Path) -> pd.DataFrame:
                 "role": role,
             })
 
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    # the source marks withdrawn players and their replacements
+    df = df[~df["name"].str.contains("★辞退")]
+    df["name"] = df["name"].str.replace(r"\s*★代替", "", regex=True).str.strip()
+    df["team"] = df["team"].replace({"ロサンゼルス・ドジャース傘下": "Los Angeles Dodgers (org.)"})
+    return df.reset_index(drop=True)
 
 
 # ---------------------------------------------------------------------------
@@ -202,6 +217,7 @@ def combine_statcast(data_dir: pathlib.Path, pattern_suffix: str,
             continue
         iso, country_name, _ = COUNTRY_MAP[prefix]
         df = pd.read_csv(csv_path)
+        df = df[~df[df.columns[0]].isin(NOT_REGULAR_SEASON)]
         df["country"] = iso
         df["country_name"] = country_name
         frames.append(df)
@@ -213,6 +229,11 @@ def combine_statcast(data_dir: pathlib.Path, pattern_suffix: str,
 # ---------------------------------------------------------------------------
 # 3. Compute summary stats
 # ---------------------------------------------------------------------------
+def half_up(v: float) -> float:
+    """Three decimals, .0005 up, as in official statistics."""
+    return np.floor(v * 1000 + 0.5 + 1e-9) / 1000
+
+
 def batting_summary(df: pd.DataFrame) -> pd.DataFrame:
     """Compute per-player batting summary from Statcast event-level data."""
     AB_EVENTS = {
@@ -247,23 +268,29 @@ def batting_summary(df: pd.DataFrame) -> pd.DataFrame:
         n_k    = len(ab[ab["events"].str.contains("strikeout", na=False)])
         tb     = n_1b + 2 * n_2b + 3 * n_3b + 4 * n_hr
         avg    = n_h / n_ab if n_ab else np.nan
-        obp    = (n_h + n_bb + n_hbp) / n_pa if n_pa else np.nan
+        # on-base percentage leaves out sacrifice bunts and catcher's interference
+        n_sf   = len(pa[pa["events"].isin({"sac_fly", "sac_fly_double_play"})])
+        n_ob   = n_ab + n_bb + n_hbp + n_sf
+        obp    = (n_h + n_bb + n_hbp) / n_ob if n_ob else np.nan
         slg    = tb / n_ab if n_ab else np.nan
-        ops    = obp + slg if not (pd.isna(obp) or pd.isna(slg)) else np.nan
+        # the official OPS adds the two rounded numbers
+        ops    = half_up(obp) + half_up(slg) if not (pd.isna(obp) or pd.isna(slg)) else np.nan
         k_pct  = n_k / n_pa * 100 if n_pa else np.nan
         bb_pct = n_bb / n_pa * 100 if n_pa else np.nan
         xwoba  = gdf["estimated_woba_using_speedangle"].dropna().mean()
-        avg_ev = gdf["launch_speed"].dropna().mean()
-        avg_la = gdf["launch_angle"].dropna().mean()
+        # batted balls only: Savant also gives a speed to foul balls
+        in_play = gdf[gdf["type"] == "X"]
+        avg_ev = in_play["launch_speed"].dropna().mean()
+        avg_la = in_play["launch_angle"].dropna().mean()
 
         rows.append({
             "mlbam_id": int(batter_id), "player_name": name, "country": country,
             "PA": n_pa, "AB": n_ab, "H": n_h,
             "1B": n_1b, "2B": n_2b, "3B": n_3b, "HR": n_hr,
             "BB": n_bb, "HBP": n_hbp, "K": n_k, "TB": tb,
-            "AVG":   round(avg,   3) if not pd.isna(avg)   else np.nan,
-            "OBP":   round(obp,   3) if not pd.isna(obp)   else np.nan,
-            "SLG":   round(slg,   3) if not pd.isna(slg)   else np.nan,
+            "AVG":   half_up(avg) if not pd.isna(avg)   else np.nan,
+            "OBP":   half_up(obp) if not pd.isna(obp)   else np.nan,
+            "SLG":   half_up(slg) if not pd.isna(slg)   else np.nan,
             "OPS":   round(ops,   3) if not pd.isna(ops)   else np.nan,
             "K_pct": round(k_pct,  1) if not pd.isna(k_pct)  else np.nan,
             "BB_pct": round(bb_pct, 1) if not pd.isna(bb_pct) else np.nan,
@@ -338,6 +365,38 @@ def pitching_summary(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
+# 4. Check against the official totals
+# ---------------------------------------------------------------------------
+def check_official(data_dir: pathlib.Path, raw: pd.DataFrame, summary: pd.DataFrame, role: str) -> None:
+    """Stop unless every player's counts equal the official 2024 + 2025 totals."""
+    official = json.loads((data_dir / "mlb_official.json").read_text(encoding="utf-8"))
+    official = official["hitting" if role == "batter" else "pitching"]
+    names = ({"HR": "HR", "H": "H", "K": "K", "HBP": "HBP", "AB": "AB", "BB": "BB", "PA": "PA"} if role == "batter"
+             else {"HR": "HR_allowed", "H": "H_allowed", "K": "K", "BB": "BB", "BF": "PA_faced"})
+    exact = {"HR", "H", "K", "HBP"}
+    if set(raw["season"].unique()) != {2024, 2025}:
+        raise SystemExit(f"{role}: unexpected seasons {sorted(raw['season'].unique())}")
+    if summary["mlbam_id"].duplicated().any():
+        raise SystemExit(f"{role}: a player appears twice")
+    bad, off_by_one = [], []
+    for row in summary.to_dict("records"):
+        years = official.get(str(row["mlbam_id"]))
+        if not years:
+            bad.append(f"{row['player_name']}: no official season")
+            continue
+        for key, col in names.items():
+            diff = row[col] - sum(y[key] for y in years.values())
+            if diff and (key in exact or abs(diff) > 1):
+                bad.append(f"{row['player_name']} {key} {diff:+d}")
+            elif diff:
+                off_by_one.append(row["player_name"])
+    if bad or len(set(off_by_one)) > 6:
+        raise SystemExit(f"{role}: not the official totals: " + "; ".join(bad[:20] or sorted(set(off_by_one))))
+    print(f"  {role}: {len(summary)} players equal the official totals "
+          f"(off by one in walks, at-bats or plate appearances: {sorted(set(off_by_one)) or 'none'})\n")
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 def main():
@@ -374,12 +433,14 @@ def main():
     print("[4/6] Computing batter summary stats...")
     if not batter_raw.empty:
         bat_summary = batting_summary(batter_raw)
+        check_official(data_dir, batter_raw, bat_summary, "batter")
         bat_summary.to_csv(out_dir / "batter_summary.csv", index=False)
         print(f"  -> batter_summary.csv: {len(bat_summary)} players\n")
 
     print("[5/6] Computing pitcher summary stats...")
     if not pitcher_raw.empty:
         pit_summary = pitching_summary(pitcher_raw)
+        check_official(data_dir, pitcher_raw, pit_summary, "pitcher")
         pit_summary.to_csv(out_dir / "pitcher_summary.csv", index=False)
         print(f"  -> pitcher_summary.csv: {len(pit_summary)} players\n")
 

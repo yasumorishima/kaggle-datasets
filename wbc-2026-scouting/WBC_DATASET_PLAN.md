@@ -1,7 +1,7 @@
 # WBC 2026 Scouting Dataset — Data Guide
 
 Pitch-by-pitch MLB Statcast data for players selected to the **WBC 2026 (World Baseball Classic)** rosters.
-All data reflects MLB regular season performance.
+Regular season games of 2024 and 2025 only (corrected on 2026-12-22: earlier versions also held spring training and postseason pitches).
 
 ---
 
@@ -9,11 +9,11 @@ All data reflects MLB regular season performance.
 
 | File | Rows | Description |
 |---|---|---|
-| `statcast_batters.csv` | 324,099 | Pitch-by-pitch batting data, 18 countries |
-| `statcast_pitchers.csv` | 217,139 | Pitch-by-pitch pitching data, 14 countries |
-| `batter_summary.csv` | 105 | Per-player batting summary stats |
-| `pitcher_summary.csv` | 86 | Per-player pitching summary stats |
-| `rosters.csv` | 309 | Full WBC 2026 roster (20 countries) |
+| `statcast_batters.csv` | 324,943 | Pitch-by-pitch batting data, 18 countries |
+| `statcast_pitchers.csv` | 211,852 | Pitch-by-pitch pitching data, 15 countries |
+| `batter_summary.csv` | 111 | Per-player batting summary stats |
+| `pitcher_summary.csv` | 92 | Per-player pitching summary stats |
+| `rosters.csv` | 308 | MLB-affiliated WBC 2026 players (19 countries) |
 | `stadiums.csv` | 1,002 | MLB stadium coordinates |
 
 ---
@@ -27,19 +27,18 @@ All data reflects MLB regular season performance.
 | `country` | ISO country code (e.g. USA, JPN, DOM) |
 | `country_name` | Full country name |
 | `pitch_type` | Pitch type code (FF, SL, CH, CU, SI, FC, FS, ST, ...) |
-| `release_speed` | Pitch velocity (mph) |
-| `release_spin_rate` | Spin rate (rpm) |
+| `release_speed` | Pitch velocity (mph) - pitchers file |
+| `release_spin_rate` | Spin rate (rpm) - pitchers file |
 | `plate_x / plate_z` | Pitch location at home plate |
-| `launch_speed` | Exit velocity (mph) - batters file |
-| `launch_angle` | Launch angle (degrees) - batters file |
+| `launch_speed` | Exit velocity (mph), foul balls included |
+| `launch_angle` | Launch angle (degrees), foul balls included |
 | `estimated_woba_using_speedangle` | xwOBA |
-| `bat_speed` | Bat speed (mph) - 2024+ only |
 | `events` | Plate appearance outcome (single, home_run, strikeout, ...) |
 | `game_date` | Date of the game |
 
 ### batter_summary.csv
 
-`mlbam_id`, `player_name`, `country`, `PA`, `AB`, `H`, `1B`, `2B`, `3B`, `HR`, `BB`, `HBP`, `K`, `TB`, `AVG`, `OBP`, `SLG`, `OPS`, `K_pct`, `BB_pct`, `xwOBA`, `avg_exit_velo`, `avg_launch_angle`
+`mlbam_id`, `player_name`, `country`, `PA`, `AB`, `H`, `1B`, `2B`, `3B`, `HR`, `BB`, `HBP`, `K`, `TB`, `AVG`, `OBP`, `SLG`, `OPS`, `K_pct`, `BB_pct`, `xwOBA`, `avg_exit_velo`, `avg_launch_angle` (both: batted balls in play only)
 
 ### pitcher_summary.csv
 
@@ -69,14 +68,14 @@ All data reflects MLB regular season performance.
 | GBR | Great Britain | B (Houston) | yes | yes |
 | PAN | Panama | A (San Juan) | yes | yes |
 | COL | Colombia | A (San Juan) | yes | yes |
-| CUB | Cuba | A (San Juan) | yes | no |
+| CUB | Cuba | A (San Juan) | yes | yes |
 | TPE | Chinese Taipei | C (Tokyo) | yes | no |
 | NCA | Nicaragua | D (Miami) | yes | no |
 | AUS | Australia | C (Tokyo) | yes | no |
 | BRA | Brazil | B (Houston) | no | no |
 | CZE | Czechia | C (Tokyo) | no | no |
 
-Brazil and Czechia have no MLB-affiliated players. Cuba, Chinese Taipei, Nicaragua, and Australia have no pitcher Statcast records.
+No player of Brazil or Czechia played in the MLB regular season in 2024 or 2025. Chinese Taipei, Nicaragua, and Australia have no pitcher records.
 
 ---
 
@@ -112,15 +111,14 @@ usa_bat = usa_bat[usa_bat['country'] == 'USA']
 
 ---
 
-## Interactive Dashboards
+## Website
 
-Per-player scouting dashboards (spray charts, zone heatmaps, pitch movement) are available for all WBC teams:
-**https://github.com/yasumorishima/wbc-scouting**
+Tournament results next to each player's MLB data: **https://yasumorishima.github.io/wbc-scouting/**
 
 ---
 
 ## Data Source
 
-[Baseball Savant](https://baseballsavant.mlb.com/) via [pybaseball](https://github.com/jldbc/pybaseball).
+[Baseball Savant](https://baseballsavant.mlb.com/) (MLB Advanced Media, L.P.), checked against the MLB Stats API season totals.
 Roster: WBC 2026 official roster (Baseball America, February 2026).
 License: CC0 1.0
