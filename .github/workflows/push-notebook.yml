@@ -100,8 +100,11 @@ jobs:
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
         run: |
           if ! kaggle kernels pull "$KERNEL_ID" -p live -m; then
-            echo "No live notebook under $KERNEL_ID. Own notebooks:"
-            kaggle kernels list --mine --page-size 100 --csv
+            # never list the account's notebooks here: private names would be in a public log
+            echo "No live notebook under $KERNEL_ID."
+            # Kaggle builds the address from the title, so also try that one
+            BY_TITLE=${KERNEL_ID%%/*}/$(python3 -c "import json,re; print(re.sub(r'[^a-z0-9]+', '-', json.load(open('$DIR/kernel-metadata.json'))['title'].lower()).strip('-'))")
+            if kaggle kernels pull "$BY_TITLE" -p by_title -m > /dev/null 2>&1; then echo "Found under the address made from the title: $BY_TITLE"; else echo "Nor under $BY_TITLE."; fi
             exit 1
           fi
           python3 - <<'PY'
