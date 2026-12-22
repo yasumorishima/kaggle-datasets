@@ -7,6 +7,7 @@ Data source:
   Baseball Savant (https://baseballsavant.mlb.com/), regular season only
   MLB Stats API official season totals (used only to check the result)
   WBC 2026 official roster (Baseball America, February 2026)
+  stadiums.csv, next to this script: 30 parks from pybaseball / GeomMLBStadiums (MIT, see stadiums_LICENSE.txt)
 
 Usage:
   python generate.py --wbc-dir /path/to/wbc-scouting --out-dir /path/to/output
@@ -18,7 +19,6 @@ Input directory layout expected (wbc-scouting/data/):
   <country>_statcast.csv          -- batter pitch-level data
   <country>_pitchers_statcast.csv -- pitcher pitch-level data
   wbc2026_rosters.csv             -- full roster (Japanese semi-structured CSV)
-  mlbstadiums_wbc.csv             -- stadium coordinates
   mlb_official.json               -- official 2024 / 2025 totals
 
 The files are written only if hits, home runs, strikeouts and hit by pitch of every player equal the
@@ -397,6 +397,35 @@ def check_official(data_dir: pathlib.Path, raw: pd.DataFrame, summary: pd.DataFr
 
 
 # ---------------------------------------------------------------------------
+# Stadiums
+# ---------------------------------------------------------------------------
+STADIUM_COLUMNS = ["team", "x", "y", "segment", "name", "location"]
+STADIUM_SEGMENTS = {"foul_lines", "home_plate", "infield_inner", "infield_outer",
+                    "outfield_inner", "outfield_outer"}
+
+
+def copy_stadiums(src_dir, out_dir):
+    """Check the park outlines, then copy them with their license text."""
+    raw = (src_dir / "stadiums.csv").read_bytes()
+    license_text = (src_dir / "stadiums_LICENSE.txt").read_bytes()
+    st = pd.read_csv(src_dir / "stadiums.csv")
+    if list(st.columns) != STADIUM_COLUMNS:
+        raise SystemExit(f"stadiums.csv: unexpected columns {list(st.columns)}")
+    if st.isna().any().any():
+        raise SystemExit("stadiums.csv: empty cells")
+    if st["team"].nunique() != 30 or st["name"].nunique() != 30:
+        raise SystemExit(f"stadiums.csv: {st['team'].nunique()} teams, {st['name'].nunique()} parks, expected 30")
+    for team, part in st.groupby("team"):
+        if set(part["segment"]) != STADIUM_SEGMENTS or not 500 <= len(part) <= 501:
+            raise SystemExit(f"stadiums.csv: {team} has {len(part)} rows, segments {sorted(set(part['segment']))}")
+    if b"Permission is hereby granted" not in license_text:
+        raise SystemExit("stadiums_LICENSE.txt: license text missing")
+    (out_dir / "stadiums.csv").write_bytes(raw)
+    (out_dir / "stadiums_LICENSE.txt").write_bytes(license_text)
+    print(f"  -> stadiums.csv: {len(st):,} rows, {st['team'].nunique()} parks\n")
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 def main():
@@ -445,13 +474,7 @@ def main():
         print(f"  -> pitcher_summary.csv: {len(pit_summary)} players\n")
 
     print("[6/6] Copying stadium data...")
-    stadiums_src = data_dir / "mlbstadiums_wbc.csv"
-    if stadiums_src.exists():
-        stadiums = pd.read_csv(stadiums_src)
-        if "Unnamed: 0" in stadiums.columns:
-            stadiums = stadiums.drop(columns=["Unnamed: 0"])
-        stadiums.to_csv(out_dir / "stadiums.csv", index=False)
-        print(f"  -> stadiums.csv: {len(stadiums):,} rows\n")
+    copy_stadiums(pathlib.Path(__file__).resolve().parent, out_dir)
 
     print("=== Done! ===")
 

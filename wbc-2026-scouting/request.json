@@ -1,3 +1,3 @@
 {
-  "message": "Corrected: regular season only (spring training and postseason pitches removed); exit velocity without foul balls; official OBP and OPS"
+  "message": "stadiums.csv: all 30 MLB parks (it held 2), with source and MIT license; other files unchanged"
 }
