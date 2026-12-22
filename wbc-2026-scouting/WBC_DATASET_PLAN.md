@@ -14,7 +14,7 @@ Regular season games of 2024 and 2025 only (corrected on 2026-12-22: earlier ver
 | `batter_summary.csv` | 111 | Per-player batting summary stats |
 | `pitcher_summary.csv` | 92 | Per-player pitching summary stats |
 | `rosters.csv` | 308 | MLB-affiliated WBC 2026 players (19 countries) |
-| `stadiums.csv` | 15,029 | Outlines of the 30 MLB parks (as of about 2019) |
+| `stadiums.csv` | 15,029 | Outlines of the 30 MLB parks (drawn in 2018) |
 | `stadiums_LICENSE.txt` | - | MIT License of `stadiums.csv` |
 
 ---

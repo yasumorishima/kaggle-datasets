@@ -413,6 +413,9 @@ def copy_stadiums(src_dir, out_dir):
         raise SystemExit(f"stadiums.csv: unexpected columns {list(st.columns)}")
     if st.isna().any().any():
         raise SystemExit("stadiums.csv: empty cells")
+    xy = st[["x", "y"]]
+    if not all(pd.api.types.is_numeric_dtype(xy[c]) for c in xy) or not xy.stack().between(20, 240).all():
+        raise SystemExit("stadiums.csv: x or y is not a number between 20 and 240")
     if st["team"].nunique() != 30 or st["name"].nunique() != 30:
         raise SystemExit(f"stadiums.csv: {st['team'].nunique()} teams, {st['name'].nunique()} parks, expected 30")
     for team, part in st.groupby("team"):
