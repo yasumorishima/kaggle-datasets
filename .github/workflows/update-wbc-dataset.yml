@@ -63,6 +63,27 @@ jobs:
           PY
           ls -l ../_build
 
+      # The upload sends title, subtitle, description and tags again; tags set in the browser are kept,
+      # and the log shows what else differs from the live page.
+      - name: Compare with the live page
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          mkdir -p live && kaggle datasets metadata -p live yasunorim/wbc-2026-scouting
+          python - <<'PY'
+          import difflib, json
+          live = json.load(open("live/dataset-metadata.json", encoding="utf-8"))
+          live = json.loads(live) if isinstance(live, str) else live
+          live = live.get("info", live)
+          path = "_build/dataset-metadata.json"
+          new = json.load(open(path, encoding="utf-8"))
+          print({k: v for k, v in live.items() if k not in ("description", "data")})
+          print("\n".join(difflib.unified_diff(live["description"].splitlines(), new["description"].splitlines(), "live", "new", lineterm="", n=0)))
+          new["keywords"] = live["keywords"]
+          json.dump(new, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+          PY
+
       - name: Upload to Kaggle
         if: github.event_name != 'pull_request'
         env:
