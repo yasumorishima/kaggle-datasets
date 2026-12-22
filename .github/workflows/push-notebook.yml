@@ -99,7 +99,11 @@ jobs:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
         run: |
-          kaggle kernels pull "$KERNEL_ID" -p live -m
+          if ! kaggle kernels pull "$KERNEL_ID" -p live -m; then
+            echo "No live notebook under $KERNEL_ID. Own notebooks:"
+            kaggle kernels list --mine --page-size 100 --csv
+            exit 1
+          fi
           python3 - <<'PY'
           import difflib, glob, json, os
           path = os.environ["DIR"] + "/kernel-metadata.json"
