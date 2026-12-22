@@ -1,5 +1,5 @@
 {
-  "notebook_dir": "wbc-2026-scouting",
-  "kernel_id": "yasunorim/wbc-2026-scouting-eda-statcast-analysis",
-  "note": "Run again on the corrected dataset (2026-12-22)"
+  "notebook_dir": "wbc-2026-spraychart",
+  "kernel_id": "yasunorim/mlb-statcast-spray-charts-for-wbc-2026-players",
+  "note": "Run again on the corrected dataset, descriptions corrected (2026-12-22)"
 }
