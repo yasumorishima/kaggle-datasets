@@ -1,6 +1,13 @@
 name: Push Notebook to Kaggle
 
+# A change of requests/notebook.json on main pushes that notebook; a pull request that changes it only
+# shows how the notebook differs from the live one. Or by hand.
 on:
+  pull_request:
+    paths: ['requests/notebook.json']
+  push:
+    branches: [main]
+    paths: ['requests/notebook.json']
   workflow_dispatch:
     inputs:
       memo:
@@ -16,6 +23,9 @@ on:
         required: false
         type: string
 
+permissions:
+  contents: read
+
 jobs:
   push:
     runs-on: ubuntu-latest
@@ -24,6 +34,21 @@ jobs:
     steps:
       - name: Checkout kaggle-datasets
         uses: actions/checkout@v4
+
+      - name: Read the request
+        env:
+          IN_DIR: ${{ inputs.notebook_dir }}
+          IN_ID: ${{ inputs.kernel_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          d, k = os.environ["IN_DIR"], os.environ["IN_ID"]
+          if not d:
+              r = json.load(open("requests/notebook.json"))
+              d, k = r["notebook_dir"], r["kernel_id"]
+          assert re.fullmatch(r"[\w-]+", d) and re.fullmatch(r"([\w-]+/[\w-]+)?", k), (d, k)
+          open(os.environ["GITHUB_ENV"], "a").write(f"DIR={d}\nKERNEL_ID={k}\n")
+          PY
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -35,7 +60,6 @@ jobs:
 
       - name: Convert .py to .ipynb (if needed)
         run: |
-          DIR="${{ inputs.notebook_dir }}"
           META="$DIR/kernel-metadata.json"
           if [ ! -f "$META" ]; then
             echo "No kernel-metadata.json found in $DIR — aborting."
@@ -67,19 +91,51 @@ jobs:
             fi
           fi
 
-      - name: Push notebook to Kaggle
-        env:
-          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
-          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
-        run: kaggle kernels push -p "${{ inputs.notebook_dir }}"
-
-      - name: Poll until complete (up to 320 minutes)
-        if: ${{ inputs.kernel_id != '' }}
+      # A push replaces the live notebook with its settings; tags set in the browser are kept, and the
+      # log shows every other difference.
+      - name: Compare with the live notebook
+        if: ${{ env.KERNEL_ID != '' && github.event_name != 'workflow_dispatch' }}
         env:
           KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
           KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
         run: |
-          KERNEL_ID="${{ inputs.kernel_id }}"
+          if ! kaggle kernels pull "$KERNEL_ID" -p live -m; then
+            # never list the account's notebooks here: private names would be in a public log
+            echo "No live notebook under $KERNEL_ID."
+            # Kaggle builds the address from the title, so also try that one
+            BY_TITLE=${KERNEL_ID%%/*}/$(python3 -c "import json,re; print(re.sub(r'[^a-z0-9]+', '-', json.load(open('$DIR/kernel-metadata.json'))['title'].lower()).strip('-'))")
+            if kaggle kernels pull "$BY_TITLE" -p by_title -m > /dev/null 2>&1; then echo "Found under the address made from the title: $BY_TITLE"; else echo "Nor under $BY_TITLE."; fi
+            exit 1
+          fi
+          python3 - <<'PY'
+          import difflib, glob, json, os
+          path = os.environ["DIR"] + "/kernel-metadata.json"
+          live, new = json.load(open("live/kernel-metadata.json")), json.load(open(path))
+          print("live settings", live)
+          print("new settings", new)
+          text = lambda f: "\n".join("".join(c["source"]) for c in json.load(open(f, encoding="utf-8"))["cells"]).splitlines()
+          print("\n".join(difflib.unified_diff(text(glob.glob("live/*.ipynb")[0]), text(os.environ["DIR"] + "/" + new["code_file"]), "live", "new", lineterm="", n=0)))
+          if live.get("keywords"):
+              new["keywords"] = live["keywords"]
+              json.dump(new, open(path, "w"), indent=2)
+          PY
+
+      - name: Push notebook to Kaggle
+        if: github.event_name != 'pull_request'
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          set -o pipefail
+          kaggle kernels push -p "$DIR" 2>&1 | tee push.log
+          if grep -qiE "error|not valid" push.log; then exit 1; fi
+
+      - name: Poll until complete (up to 320 minutes)
+        if: ${{ env.KERNEL_ID != '' && github.event_name != 'pull_request' }}
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: |
           LIMIT=$((320 * 60))
           STATUS="none read yet"
           i=0
@@ -104,3 +160,15 @@ jobs:
           done
           echo "Stopped waiting after $((SECONDS / 60)) min; last status read: $STATUS. The kernel may still be running on Kaggle."
           exit 1
+
+      - name: Fetch the output (log and files)
+        if: ${{ always() && env.KERNEL_ID != '' && github.event_name != 'pull_request' }}
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: kaggle kernels output "$KERNEL_ID" -p output && ls -l output
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.KERNEL_ID != '' && github.event_name != 'pull_request' }}
+        with:
+          name: kernel-output
+          path: output
