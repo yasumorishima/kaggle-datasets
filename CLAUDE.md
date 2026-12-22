@@ -7,7 +7,7 @@ This repo is worked on in Claude Code cloud. The owner starts a session with jus
 1. Read this file first, then continue from the first unfinished item in **Next tasks**. The active research (pitch shape x swing shape) lives on branch `matchup-diag`, not `main`: read `pitch-swing-matchup/PLAN.md` and `README.md` there before touching it.
 2. Before ending, update "Next tasks" and add a dated line to "Progress log" **in this file**. It is the only memory that survives between cloud sessions.
 3. Cloud can push only its session branch: open a PR to `main` and merge it yourself (own repo). Use a **merge commit (not squash)** when the PR contains a frozen pre-registration commit (`FREEZE_*.md`, an `AMENDMENT`, or the code it pins), so the frozen hash stays in `main`'s history. Report the merged commit.
-4. No `gh` CLI in cloud: use the GitHub MCP tools. `workflow_dispatch` returns **403** from cloud, and **every workflow in this repo is `workflow_dispatch`-only today** (see "How to run"), so cloud cannot start a Kaggle kernel or a dataset build until a push-triggered path exists (Next task 1).
+4. GitHub from cloud: `gh api` REST only. `workflow_dispatch` returns **403** from cloud. Every workflow here is `workflow_dispatch`-only except `update-wbc-dataset.yml`, which also runs on a pull request (build and check) and publishes when `wbc-2026-scouting/request.json` changes on `main` (added 2026-12-22; the pattern for Next task 1).
 5. Reply to the owner in Japanese (です/ます). Never claim anything not run in that session; say where each number was measured (cloud / GitHub Actions / Kaggle). Numbers recorded up to 2026-10-18 were measured on Kaggle kernels, GitHub Actions and the owner's Raspberry Pi.
 6. Anything that publishes (a new dataset version, `create`, a public notebook, a subtitle/tag change) needs the owner's approval first. Private development kernels (`"is_private": "true"`) do not.
 
@@ -20,6 +20,7 @@ This repo is worked on in Claude Code cloud. The owner starts a session with jus
 - 2026-10-18: ABS carry-over notebook published (`72dfaea`); frozen Triple-A 2026 -> MLB 2027 predictions committed (`b2a41c0`, md5 `90e2625b697ad91096bdc06ca584fd20`); ABS subtitle/tags synced (`5aa0b16`).
 - 2026-11-01 (cloud): reachability measured (section below): Kaggle REST via `www.kaggle.com` 200 (11 datasets), `kaggle` CLI 2.2.5 fails with "Authentication required"; Savant and Stats API 200.
 - 2026-11-23 (cloud): added "Evaluation practice" (report unchanged strata; independent condition dimensions), from Anthropic's safety-evaluation article, owner-approved.
+- 2026-12-22 (cloud, owner: 「はい」 to publishing a corrected version): WBC 2026 Scouting held spring training and postseason pitches (Ohtani 119 home runs for 2024 and 2025, official 109). `generate.py` now stops unless every player's hits, home runs, strikeouts and hit by pitch equal the official totals (`wbc-scouting/data/mlb_official.json`); exit velocity without foul balls (it was about 6 mph low), official OBP / OPS; same columns. 3 planted defects caught in cloud. The notebook on Kaggle (`wbc-2026-scouting-eda`) still shows output of the old data until it is run again (owner's approval).
 
 ## Cloud reachability (measured 2026-11-01, cloud session)
 | Check | Result | Proof |
@@ -60,8 +61,8 @@ All Kaggle work runs in GitHub Actions (secrets `KAGGLE_USERNAME`, `KAGGLE_KEY`)
 - `Push Notebook to Kaggle` (`push-notebook.yml`): inputs `notebook_dir`, optional `kernel_id`. Converts `<dir>/<name>.py` to `.ipynb` with jupytext if needed, `kaggle kernels push`, polls status up to 320 min. Does **not** fetch the output.
 - `Update Kaggle Dataset` (`update-dataset.yml`): inputs `dataset_dir`, `version_notes`, `dry_run`, `create`, `public`. Checks title/subtitle length, runs `<dir>/build.sh` into `<dir>/_build` (stops on any gate), then `kaggle datasets version` (or `create`) and fails on CLI error text. Always `dry_run=true` first.
 - `Update Kaggle Metadata` (`update-metadata.yml` + `scripts/update_metadata.py`): sends file/column descriptions, update frequency and sources from `settings.json` without a new version. The owner's notes say column descriptions sent through the API do not show on the dataset page; treat its result as unverified until checked in the browser.
-- `Update WBC 2026 Kaggle Dataset`: rebuilds the WBC dataset from the `wbc-scouting` repo.
-- All four are `workflow_dispatch` only (403 from cloud) — see Next task 1.
+- `Update WBC 2026 Kaggle Dataset`: rebuilds the WBC dataset from the `wbc-scouting` repo; stops unless the counts equal the official totals. Publishes on a change of `wbc-2026-scouting/request.json` on `main`.
+- The other three are `workflow_dispatch` only (403 from cloud) — see Next task 1.
 - Local checks in cloud: build scripts and study code can be run on fake data with `python`; `dataset4_statcast_bat_tracking/build.sh` pins `pandas==3.0.6`, `pyarrow==25.0.1`; dataset builds pin `savant-extras==0.6.0`.
 
 ## Data access (cloud network)

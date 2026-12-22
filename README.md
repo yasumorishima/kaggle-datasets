@@ -68,13 +68,13 @@ Every regular-season MLB pitch, 2024-2026, from Baseball Savant, with bat speed,
 
 ### 6. [WBC 2026 Scouting - Statcast Data](https://www.kaggle.com/datasets/yasunorim/wbc-2026-scouting) 🥈
 
-Pitch-by-pitch Statcast data for WBC 2026 roster players, 20 countries.
+Pitch-by-pitch Statcast data (2024 and 2025 regular season) for WBC 2026 roster players. Corrected on 2026-12-22: earlier versions also held spring training and postseason pitches.
 
-- **Batters:** 338,811 pitches, 18 countries
-- **Pitchers:** 220,385 pitches, 14 countries
-- **Summary:** 109 batters / 90 pitchers (per-player stats)
-- **Rosters:** 308 MLB-affiliated players across 20 countries
-- **Auto-update:** GitHub Actions ([`update-wbc-dataset.yml`](.github/workflows/update-wbc-dataset.yml)) — triggers on `workflow_dispatch`
+- **Batters:** 324,943 pitches, 18 countries
+- **Pitchers:** 211,852 pitches, 15 countries
+- **Summary:** 111 batters / 92 pitchers (hits, home runs and strikeouts equal the official totals)
+- **Rosters:** 308 MLB-affiliated players across 19 countries
+- **Build:** GitHub Actions ([`update-wbc-dataset.yml`](.github/workflows/update-wbc-dataset.yml)); publishes only if the check against the official totals passes
 
 ### 7. [ABS Challenges: Triple-A 2025 to MLB 2026](https://www.kaggle.com/datasets/yasunorim/mlb-abs-challenges-aaa-2025-to-mlb-2026)
 
@@ -92,9 +92,9 @@ Every ABS (Automated Ball-Strike) challenge board on Baseball Savant, keyed by M
 
 ### WBC 2026 Scouting (automated)
 
-Actions → `Update WBC 2026 Kaggle Dataset` → **Run workflow**
+A change of `wbc-2026-scouting/request.json` on `main` publishes a new version (its `message` = the version note), or Actions → `Update WBC 2026 Kaggle Dataset` → **Run workflow**. A pull request builds and checks only.
 
-Internally: checkout `wbc-scouting` → run `generate.py` → clean `rosters.csv` → `kaggle datasets version`
+Internally: checkout `wbc-scouting` → `generate.py` (stops unless the counts equal the official totals) → `kaggle datasets version`
 
 Required secrets: `KAGGLE_USERNAME`, `KAGGLE_KEY`
 
