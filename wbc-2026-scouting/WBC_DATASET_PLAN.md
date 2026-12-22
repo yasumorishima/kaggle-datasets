@@ -14,7 +14,8 @@ Regular season games of 2024 and 2025 only (corrected on 2026-12-22: earlier ver
 | `batter_summary.csv` | 111 | Per-player batting summary stats |
 | `pitcher_summary.csv` | 92 | Per-player pitching summary stats |
 | `rosters.csv` | 308 | MLB-affiliated WBC 2026 players (19 countries) |
-| `stadiums.csv` | 1,002 | MLB stadium coordinates |
+| `stadiums.csv` | 15,029 | Outlines of the 30 MLB parks (drawn in 2018) |
+| `stadiums_LICENSE.txt` | - | MIT License of `stadiums.csv` |
 
 ---
 
@@ -121,4 +122,5 @@ Tournament results next to each player's MLB data: **https://yasumorishima.githu
 
 [Baseball Savant](https://baseballsavant.mlb.com/) (MLB Advanced Media, L.P.), checked against the MLB Stats API season totals.
 Roster: WBC 2026 official roster (Baseball America, February 2026).
-License: CC0 1.0
+Park outlines: [GeomMLBStadiums](https://github.com/bdilday/GeomMLBStadiums) by Ben Dilday, via [pybaseball](https://github.com/jldbc/pybaseball).
+License: CC0 1.0, except `stadiums.csv` (MIT, see `stadiums_LICENSE.txt`)
